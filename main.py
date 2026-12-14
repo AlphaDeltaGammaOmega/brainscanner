@@ -42,12 +42,13 @@ if __name__ == '__main__':
     buffer_size = sfreq * window_seconds
     channels = ['TP9', 'AF7', 'AF8', 'TP10']
     data_buffer = np.zeros((buffer_size, len(channels)))
+    noise_buffer = np.zeros((buffer_size, len(channels)))
 
     # 5. Initialize the real-time Matplotlib window
     plt.ion()
     fig, axes = plt.subplots(len(channels), 1, sharex=True, figsize=(10, 6))
     lines = {}
-    for key in ["raw", "ave", "noi"]:
+    for key in ["raw"]:
         lines[key] = []
         for i, ax in enumerate(axes):
             line, = ax.plot(data_buffer[:, i])
@@ -56,6 +57,18 @@ if __name__ == '__main__':
             lines[key].append(line)
 
     axes[-1].set_xlabel("Samples (256 Hz)")
+
+    fig2, axes2 = plt.subplots(len(channels), 1, sharex=True, figsize=(10, 6))
+    lines2 = {}
+    for key in ["noi"]:
+        lines2[key] = []
+        for i, ax in enumerate(axes2):
+            line, = ax.plot(data_buffer[:, i])
+            ax.set_ylabel(f"{channels[i]} (µV)")
+            ax.set_ylim(-500, 500)
+            lines2[key].append(line)
+
+    axes2[-1].set_xlabel("Samples (256 Hz)")
     plt.tight_layout()
 
     # 6. Pull chunks and update the graph until the window is closed
@@ -69,15 +82,18 @@ if __name__ == '__main__':
 
                 data_buffer = np.roll(data_buffer, -n_samples, axis=0)
                 data_buffer[-n_samples:, :] = chunk
+
+                av = np.mean(chunk[-10:], axis=0)
+                noise = np.mean(abs(chunk[-10:] - av), axis=0) * 5 - 500
+                noise_buffer = np.roll(noise_buffer, -1, axis=0)
+                noise_buffer[-1:, :] = noise
+
+
                 for i, line in enumerate(lines["raw"]):
                     line.set_ydata(data_buffer[:, i])
-                av = np.mean(chunk[-10:], axis=0)
-                noise = np.mean(abs(chunk[-10:]-av), axis=0)
-                for i, line in enumerate(lines["ave"]):
-                    line.set_ydata(av[i])
 
-                for i, line in enumerate(lines["noi"]):
-                    line.set_ydata(noise[i])
+                for i, line in enumerate(lines2["noi"]):
+                    line.set_ydata(noise_buffer[:, i])
 
 
             plt.pause(0.01)
