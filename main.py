@@ -1,7 +1,8 @@
 import multiprocessing
 import matplotlib.pyplot as plt
 import numpy as np
-from muselsl import list_muses, stream
+import pandas
+from muselsl import list_muses, stream, record
 from pylsl import StreamInlet, resolve_byprop
 
 
@@ -26,6 +27,7 @@ if __name__ == '__main__':
     # 2. Start the LSL stream in a separate background process
     stream_process = multiprocessing.Process(target=run_muse_stream, args=(muse_address,), daemon=True)
     stream_process.start()
+
 
     # 3. Connect to the newly created LSL EEG stream
     print("Waiting for LSL stream to initialize...")
@@ -70,6 +72,7 @@ if __name__ == '__main__':
 
     axes2[-1].set_xlabel("Samples (256 Hz)")
     plt.tight_layout()
+    record(duration=60, filename='recording.csv')
 
     # 6. Pull chunks and update the graph until the window is closed
     print("Plotting live EEG data. Close the graph window to stop.")
@@ -84,9 +87,11 @@ if __name__ == '__main__':
                 data_buffer[-n_samples:, :] = chunk
 
                 av = np.mean(chunk[-10:], axis=0)
-                noise = np.mean(abs(chunk[-10:] - av), axis=0) * 5 - 500
-                noise_buffer = np.roll(noise_buffer, -1, axis=0)
-                noise_buffer[-1:, :] = noise
+                noise = np.mean(chunk[-10:] - av, axis=0)
+
+                noise_buffer = np.roll(noise_buffer, -10, axis=0)
+                for i in range(10):
+                    noise_buffer[-i-1] = noise
 
 
                 for i, line in enumerate(lines["raw"]):
